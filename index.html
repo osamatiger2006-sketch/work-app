@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة العمل</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a}
+main{max-width:600px;margin:auto;padding:16px 16px 90px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+input,select,button{font:inherit;width:100%;padding:11px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:inherit}
+button{background:#0f766e;color:#fff;border:0;cursor:pointer}button.alt{background:#475569}button.red{background:#b91c1c}button:disabled{opacity:.4}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
+nav button{background:none;color:#475569;margin:0;border-radius:0}nav button.on{color:#0f766e;font-weight:bold}
+video{width:100%;border-radius:12px;transform:scaleX(-1)}img{width:64px;border-radius:8px}
+#msgs{height:55vh;overflow:auto}.m{padding:8px 12px;border-radius:12px;background:#e2e8f0;margin:6px 0;width:fit-content;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}.me{background:#ccfbf1;margin-inline-start:auto}
+#ptt{height:180px;width:180px;border-radius:50%;display:block;margin:30px auto;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}#ptt.on{background:#b91c1c}
+.hide{display:none}small{color:#64748b}a{color:#0f766e}
+</style>
+</head>
+<body>
+<main>
+<section id="login" class="card hide">
+  <h2>تسجيل الدخول</h2>
+  <input id="u" placeholder="اسم المستخدم" autocapitalize="off">
+  <input id="pw" type="password" placeholder="كلمة السر">
+  <button id="go">دخول</button>
+</section>
+
+<section id="home" class="hide">
+  <div class="card"><b id="hello"></b><br><small id="status"></small>
+    <video id="cam" autoplay playsinline muted class="hide"></video>
+    <button id="open">📷 فتح الكاميرا</button>
+    <button id="bin" class="hide">✅ تسجيل حضور</button>
+    <button id="bout" class="red hide">🚪 تسجيل انصراف</button>
+  </div>
+  <div class="card"><b>أيام الشغل</b><input type="month" id="month"><div id="summary"></div><button id="csv" class="alt">⬇️ تحميل التقرير (Excel)</button></div>
+  <div class="card"><b>السجل</b><div id="log"></div></div>
+  <div class="card"><b>تغيير كلمة السر</b>
+    <input id="old" type="password" placeholder="القديمة"><input id="new" type="password" placeholder="الجديدة">
+    <button id="chpw" class="alt">حفظ</button><button id="logout" class="red">خروج</button></div>
+</section>
+
+<section id="chat" class="hide card"><b>شات المجموعة</b><div id="msgs"></div>
+  <input id="text" placeholder="اكتب رسالة..." maxlength="1000"><button id="sendmsg">إرسال</button></section>
+
+<section id="radio" class="hide card"><h3>📻 اللاسلكي</h3>
+  <button id="listen" class="alt">🔊 شغل الاستقبال</button>
+  <button id="ptt">اضغط واتكلم</button>
+  <p id="who" style="text-align:center"></p><small>لازم البرنامج يفضل مفتوح على الشاشة علشان تسمع.</small></section>
+
+<section id="admin" class="hide">
+  <div class="card"><b>إضافة حساب</b>
+    <input id="nname" placeholder="الاسم"><input id="nuser" placeholder="اسم المستخدم (إنجليزي)" autocapitalize="off">
+    <input id="npass" placeholder="كلمة السر"><select id="nrole"><option value="employee">موظف</option><option value="manager">مدير</option></select>
+    <button id="add">إضافة</button></div>
+  <div class="card"><b>الحسابات</b><div id="users"></div></div>
+  <div class="card"><b>مكان الشركة</b><br><small id="office"></small>
+    <input id="radius" type="number" value="150" placeholder="المسافة المسموحة بالمتر">
+    <button id="setoffice">📍 أنا في الشركة، احفظ المكان</button></div>
+</section>
+</main>
+<nav id="nav" class="hide">
+  <button data-t="home">الحضور</button><button data-t="chat">الشات</button><button data-t="radio">اللاسلكي</button><button data-t="admin" id="adm" class="hide">الإدارة</button>
+</nav>
+<script>
+const $ = id => document.getElementById(id);
+let me, data, stream, events, rec, holding = false, player = new Audio(), queue = [], playing = false, listening = false;
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+$('month').value = today.slice(0, 7);
+
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) { if (r.status === 401 && path !== 'login') show('login'); throw new Error(j.error); }
+  return j;
+}
+const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { alert(e.message); } };
+function el(tag, text, parent, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent?.append(e); return e; }
+function show(t) {
+  for (const s of ['login', 'home', 'chat', 'radio', 'admin']) $(s).classList.toggle('hide', s !== t);
+  $('nav').classList.toggle('hide', t === 'login');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  if (t === 'chat') $('msgs').scrollTop = 1e9;
+}
+
+async function load() {
+  data = await api('records?month=' + $('month').value);
+  $('status').textContent = data.open ? 'أنت مسجل حضور' : data.done ? 'خلصت شغل النهارده' : 'لسه مسجلتش حضور';
+  $('bin').disabled = data.open || data.done; $('bout').disabled = !data.open;
+  $('summary').replaceChildren(); $('log').replaceChildren(); $('users').replaceChildren();
+  const names = {};
+  for (const s of data.summary) {
+    names[s.id] = s.name;
+    el('p', `${s.name}: ${s.days} يوم — ${s.hours} ساعة${s.missing ? ` — ${s.missing} بدون انصراف` : ''}`, $('summary'));
+    if (me.role === 'manager') {
+      const row = el('div', '', $('users'));
+      el('p', `${s.name} (${s.username}) — ${s.role === 'manager' ? 'مدير' : 'موظف'}${s.active ? '' : ' — موقوف'}`, row);
+      el('button', 'تغيير كلمة السر', row, 'alt').onclick = safe(async () => { const password = prompt('كلمة السر الجديدة'); if (password) { await api('users', { id: s.id, password }); alert('تم'); } });
+      if (s.id !== me.id) el('button', s.active ? 'إيقاف الحساب' : 'تفعيل الحساب', row, s.active ? 'red' : '').onclick = safe(async () => { await api('users', { id: s.id, active: !s.active }); await load(); });
+    }
+  }
+  for (const r of data.records) {
+    const box = el('div', '', $('log')); el('p', `${names[r.user]} — ${r.day}`, box);
+    for (const [label, x] of [['حضور', r.in], ['انصراف', r.out]]) {
+      if (!x) continue;
+      const line = el('div', '', box);
+      const img = el('img', '', line); img.src = '/api/photo/' + x.photo; img.loading = 'lazy';
+      el('span', ` ${label} ${new Date(x.time).toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })} ${x.outside ? `⚠️ بره الشركة (${x.dist} متر)` : ''} `, line);
+      const a = el('a', 'الموقع', line); a.href = `https://maps.google.com/?q=${x.lat},${x.lng}`; a.target = '_blank';
+    }
+  }
+  $('office').textContent = data.office ? `محفوظ — المسافة المسموحة ${data.office.radius} متر` : 'لسه متحددش';
+}
+
+function addMsg(m) {
+  const d = el('div', '', $('msgs'), 'm' + (m.user === me.id ? ' me' : ''));
+  el('small', m.name, d); el('div', m.text, d); $('msgs').scrollTop = 1e9;
+}
+async function playNext() {
+  if (playing || !queue.length) return;
+  playing = true;
+  const v = queue.shift(); $('who').textContent = '🔴 ' + v.name + ' بيتكلم';
+  const done = () => { playing = false; $('who').textContent = ''; playNext(); };
+  player.onended = player.onerror = done; player.src = v.audio;
+  try { await player.play(); } catch { done(); }
+}
+async function loadChat() { const m = await api('chat'); $('msgs').replaceChildren(); m.forEach(addMsg); }
+async function start(user) {
+  me = user; $('hello').textContent = 'أهلا ' + me.name; $('adm').classList.toggle('hide', me.role !== 'manager');
+  show('home'); await load();
+  events?.close(); events = new EventSource('/api/events');
+  events.onopen = safe(loadChat);
+  events.addEventListener('chat', e => addMsg(JSON.parse(e.data)));
+  events.addEventListener('voice', e => { const v = JSON.parse(e.data); if (listening && v.user !== me.id) { queue.push(v); playNext(); } });
+}
+
+const position = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => no(new Error('افتح الموقع (GPS) واسمح للبرنامج يستخدمه')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; $('cam').classList.add('hide'); $('bin').classList.add('hide'); $('bout').classList.add('hide'); $('open').classList.remove('hide'); }
+$('open').onclick = safe(async () => {
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+  $('cam').srcObject = stream; ['cam', 'bin', 'bout'].forEach(i => $(i).classList.remove('hide')); $('open').classList.add('hide');
+});
+async function attend(type) {
+  const v = $('cam'); if (!v.videoWidth) throw new Error('استنى الكاميرا تفتح');
+  $('bin').disabled = $('bout').disabled = true;
+  try {
+    const c = document.createElement('canvas'); c.width = 480; c.height = 480 * v.videoHeight / v.videoWidth;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const photo = c.toDataURL('image/jpeg', .7), p = await position();
+    const r = await api('attend', { type, photo, lat: p.latitude, lng: p.longitude, accuracy: p.accuracy });
+    closeCam(); alert(r.outside ? 'اتسجل، بس أنت بره مكان الشركة' : 'تم التسجيل ✅');
+  } finally { await load(); }
+}
+$('bin').onclick = safe(() => attend('in')); $('bout').onclick = safe(() => attend('out'));
+
+$('listen').onclick = () => { listening = true; player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; player.play().catch(() => {}); $('listen').textContent = '🔊 الاستقبال شغال'; };
+$('ptt').onpointerdown = safe(async e => {
+  e.preventDefault(); $('ptt').setPointerCapture(e.pointerId); holding = true;
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (!holding) return mic.getTracks().forEach(t => t.stop());
+  const chunks = []; rec = new MediaRecorder(mic); const r = rec;
+  r.ondataavailable = x => chunks.push(x.data);
+  r.onstop = () => {
+    mic.getTracks().forEach(t => t.stop());
+    const f = new FileReader(); f.onload = safe(() => api('voice', { audio: f.result }));
+    f.readAsDataURL(new Blob(chunks, { type: r.mimeType }));
+  };
+  r.start(); $('ptt').classList.add('on'); $('ptt').textContent = 'بتتكلم...';
+  setTimeout(() => r.state === 'recording' && r.stop(), 30000);
+});
+$('ptt').onpointerup = $('ptt').onpointercancel = () => { holding = false; if (rec?.state === 'recording') rec.stop(); $('ptt').classList.remove('on'); $('ptt').textContent = 'اضغط واتكلم'; };
+$('ptt').oncontextmenu = e => e.preventDefault();
+
+$('go').onclick = safe(async () => { const u = await api('login', { username: $('u').value, password: $('pw').value }); $('pw').value = ''; await start(u); });
+$('logout').onclick = safe(async () => { await api('logout', {}); location.reload(); });
+$('chpw').onclick = safe(async () => { await api('password', { old: $('old').value, password: $('new').value }); $('old').value = $('new').value = ''; alert('تم'); });
+$('month').onchange = safe(load);
+$('sendmsg').onclick = safe(async () => { if ($('text').value.trim()) { await api('chat', { text: $('text').value }); $('text').value = ''; } });
+$('text').onkeydown = e => e.key === 'Enter' && $('sendmsg').click();
+$('add').onclick = safe(async () => { await api('users', { name: $('nname').value, username: $('nuser').value, password: $('npass').value, role: $('nrole').value }); $('nname').value = $('nuser').value = $('npass').value = ''; await load(); alert('اتضاف'); });
+$('setoffice').onclick = safe(async () => { const p = await position(); await api('office', { lat: p.latitude, lng: p.longitude, radius: $('radius').value }); await load(); alert('تم حفظ المكان'); });
+$('csv').onclick = () => {
+  const cell = s => '"' + String(s).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = [['الاسم', 'الأيام', 'الساعات', 'بدون انصراف'], ...data.summary.map(s => [s.name, s.days, s.hours, s.missing])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = `report-${$('month').value}.csv`; a.click();
+};
+api('me').then(start).catch(() => show('login'));
+</script>
+</body></html>
