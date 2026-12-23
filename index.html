@@ -185,6 +185,7 @@ $('csv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
   a.download = `report-${$('month').value}.csv`; a.click();
 };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
 api('me').then(start).catch(() => show('login'));
 </script>
 </body></html>
