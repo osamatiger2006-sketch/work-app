@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.railway.up.work_app_production_ce3dac84.twa",
+        "sha256_cert_fingerprints": ["C7:ED:A0:71:C7:23:B6:65:D3:15:CE:5B:E8:B1:40:A6:D9:83:F2:49:1A:CB:60:7E:17:9A:0E:47:0E:82:CB:7E"]
+      }
+    }]
