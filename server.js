@@ -43,6 +43,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
     }
+    const files = { '/manifest.json': ['manifest.json', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json'] };
+    if (req.method === 'GET' && Object.hasOwn(files, p) && fs.existsSync(path.join(__dirname, files[p][0]))) {
+      res.writeHead(200, { 'Content-Type': files[p][1] });
+      return res.end(fs.readFileSync(path.join(__dirname, files[p][0])));
+    }
     if (req.method === 'POST' && !String(req.headers['content-type']).startsWith('application/json')) return send(res, 415, { error: 'طلب غير مسموح' });
 
     if (p === '/api/login' && req.method === 'POST') {
