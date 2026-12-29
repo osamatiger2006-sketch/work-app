@@ -3,22 +3,28 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>إدارة العمل</title>
-<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f766e"><link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#1d4ed8"><link rel="icon" href="/icon-192.png">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a}
-main{max-width:600px;margin:auto;padding:16px 16px 90px}
-.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
-input,select,button{font:inherit;width:100%;padding:11px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:inherit}
-button{background:#0f766e;color:#fff;border:0;cursor:pointer}button.alt{background:#475569}button.red{background:#b91c1c}button:disabled{opacity:.4}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-nav button{background:none;color:#475569;margin:0;border-radius:0}nav button.on{color:#0f766e;font-weight:bold}
-video{width:100%;border-radius:12px;transform:scaleX(-1)}img{width:64px;border-radius:8px}
-#msgs{height:55vh;overflow:auto}.m{padding:8px 12px;border-radius:12px;background:#e2e8f0;margin:6px 0;width:fit-content;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}.me{background:#ccfbf1;margin-inline-start:auto}
-#ptt{height:180px;width:180px;border-radius:50%;display:block;margin:30px auto;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}#ptt.on{background:#b91c1c}
-.hide{display:none}small{color:#64748b}a{color:#0f766e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef4fc;color:#102a43}
+header{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;padding:16px;font-size:20px;font-weight:bold;text-align:center;border-radius:0 0 22px 22px;box-shadow:0 3px 10px #1d4ed833}
+main{max-width:600px;margin:auto;padding:14px 16px 90px}
+.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;border:1px solid #dbe7f8;box-shadow:0 2px 10px #1d4ed814}
+input,select,button{font:inherit;width:100%;padding:12px;margin:5px 0;border-radius:12px;border:1px solid #c7d8f0;background:#fff;color:inherit}
+button{background:#2563eb;color:#fff;border:0;cursor:pointer;font-weight:600}button.alt{background:#e3edfd;color:#1d4ed8}button.red{background:#dc2626;color:#fff}button:disabled{opacity:.4}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #dbe7f8;z-index:1000}
+nav button{background:none;color:#64748b;margin:0;border-radius:0;font-size:13px;padding:10px 2px}nav button.on{color:#1d4ed8;background:#e3edfd}
+video{width:100%;border-radius:14px;transform:scaleX(-1)}img{width:64px;border-radius:10px}
+#msgs{height:55vh;overflow:auto}.m{padding:8px 12px;border-radius:14px;background:#eef2f7;margin:6px 0;width:fit-content;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}.me{background:#dbeafe;margin-inline-start:auto}
+.m img{width:220px;max-width:100%;display:block}.m audio{width:230px;max-width:100%;display:block}
+.bar{display:flex;gap:6px;align-items:center}.bar input{flex:1;min-width:0}.bar button{width:48px;flex:none;padding:12px 0}
+#map{height:55vh;border-radius:14px;z-index:0;direction:ltr}
+#ptt{height:200px;width:200px;border-radius:50%;display:block;margin:22px auto;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;border:10px solid #dbeafe;background-clip:padding-box}
+#ptt.on{background-color:#dc2626;border-color:#fecaca}#ptt.busy{background-color:#94a3b8}
+.center{text-align:center}.hide{display:none}small{color:#64748b}a{color:#1d4ed8}
 </style>
 </head>
 <body>
+<header>إدارة العمل</header>
 <main>
 <section id="login" class="card hide">
   <h2>تسجيل الدخول</h2>
@@ -28,7 +34,7 @@ video{width:100%;border-radius:12px;transform:scaleX(-1)}img{width:64px;border-r
 </section>
 
 <section id="home" class="hide">
-  <div class="card"><b id="hello"></b><br><small id="status"></small>
+  <div class="card"><b id="hello"></b><br><small id="status"></small><br><small id="sharing" class="hide">📍 موقعك بيظهر للمدير طول ما أنت مسجل حضور والبرنامج مفتوح.</small>
     <video id="cam" autoplay playsinline muted class="hide"></video>
     <button id="open">📷 فتح الكاميرا</button>
     <button id="bin" class="hide">✅ تسجيل حضور</button>
@@ -42,12 +48,18 @@ video{width:100%;border-radius:12px;transform:scaleX(-1)}img{width:64px;border-r
 </section>
 
 <section id="chat" class="hide card"><b>شات المجموعة</b><div id="msgs"></div>
-  <input id="text" placeholder="اكتب رسالة..." maxlength="1000"><button id="sendmsg">إرسال</button></section>
+  <div class="bar"><button id="pick" class="alt" aria-label="صورة">📷</button><input id="text" placeholder="اكتب رسالة..." maxlength="1000"><button id="mic" class="alt" aria-label="رسالة صوتية">🎤</button><button id="sendmsg" aria-label="إرسال">➤</button></div>
+  <input id="image" type="file" accept="image/*" class="hide"><small id="recinfo"></small></section>
 
-<section id="radio" class="hide card"><h3>📻 اللاسلكي</h3>
-  <button id="listen" class="alt">🔊 شغل الاستقبال</button>
+<section id="radio" class="hide card"><h3 class="center">📻 اللاسلكي</h3>
+  <p class="center"><small id="online"></small></p>
+  <button id="listen" class="alt">🔊 شغل اللاسلكي</button>
   <button id="ptt">اضغط واتكلم</button>
-  <p id="who" style="text-align:center"></p><small>لازم البرنامج يفضل مفتوح على الشاشة علشان تسمع.</small></section>
+  <p id="who" class="center"></p><button id="replay" class="alt hide">🔁 اسمع آخر رسالة</button>
+  <small>لازم البرنامج يفضل مفتوح على الشاشة علشان تسمع.</small></section>
+
+<section id="mapview" class="hide card"><b>خريطة المتابعة</b><div id="map"></div><div id="people"></div>
+  <small>بيظهر بس اللي مسجل حضور. الموقع بيتحدث طول ما البرنامج مفتوح عنده.</small></section>
 
 <section id="admin" class="hide">
   <div class="card"><b>إضافة حساب</b>
@@ -61,8 +73,10 @@ video{width:100%;border-radius:12px;transform:scaleX(-1)}img{width:64px;border-r
 </section>
 </main>
 <nav id="nav" class="hide">
-  <button data-t="home">الحضور</button><button data-t="chat">الشات</button><button data-t="radio">اللاسلكي</button><button data-t="admin" id="adm" class="hide">الإدارة</button>
+  <button data-t="home">الحضور</button><button data-t="chat">الشات</button><button data-t="radio">اللاسلكي</button><button data-t="mapview" id="mapbtn" class="hide">الخريطة</button><button data-t="admin" id="adm" class="hide">الإدارة</button>
 </nav>
+<link rel="stylesheet" href="/leaflet.css">
+<script src="/leaflet.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let me, data, stream, events, rec, holding = false, player = new Audio(), queue = [], playing = false, listening = false;
@@ -78,15 +92,17 @@ async function api(path, body) {
 const safe = fn => async (...a) => { try { await fn(...a); } catch (e) { alert(e.message); } };
 function el(tag, text, parent, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent?.append(e); return e; }
 function show(t) {
-  for (const s of ['login', 'home', 'chat', 'radio', 'admin']) $(s).classList.toggle('hide', s !== t);
+  for (const s of ['login', 'home', 'chat', 'radio', 'mapview', 'admin']) $(s).classList.toggle('hide', s !== t);
   $('nav').classList.toggle('hide', t === 'login');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   if (t === 'chat') $('msgs').scrollTop = 1e9;
+  if (t === 'mapview') safe(loadMap)();
 }
 
 async function load() {
   data = await api('records?month=' + $('month').value);
   $('status').textContent = data.open ? 'أنت مسجل حضور' : data.done ? 'خلصت شغل النهارده' : 'لسه مسجلتش حضور';
+  $('sharing').classList.toggle('hide', !data.open); track(data.open);
   $('bin').disabled = data.open || data.done; $('bout').disabled = !data.open;
   $('summary').replaceChildren(); $('log').replaceChildren(); $('users').replaceChildren();
   const names = {};
@@ -115,24 +131,30 @@ async function load() {
 
 function addMsg(m) {
   const d = el('div', '', $('msgs'), 'm' + (m.user === me.id ? ' me' : ''));
-  el('small', m.name, d); el('div', m.text, d); $('msgs').scrollTop = 1e9;
+  el('small', m.name, d);
+  if (m.type === 'image') { const i = el('img', '', d); i.src = '/api/media/' + m.file; i.onload = () => $('msgs').scrollTop = 1e9; i.onclick = () => open(i.src); }
+  else if (m.type === 'audio') { const s = el('audio', '', d); s.controls = true; s.preload = 'metadata'; s.src = '/api/media/' + m.file; }
+  else el('div', m.text, d); $('msgs').scrollTop = 1e9;
 }
 async function playNext() {
   if (playing || !queue.length) return;
   playing = true;
-  const v = queue.shift(); $('who').textContent = '🔴 ' + v.name + ' بيتكلم';
+  const v = queue.shift(); $('who').textContent = '🔊 ' + v.name; navigator.vibrate?.(80);
   const done = () => { playing = false; $('who').textContent = ''; playNext(); };
   player.onended = player.onerror = done; player.src = v.audio;
   try { await player.play(); } catch { done(); }
 }
 async function loadChat() { const m = await api('chat'); $('msgs').replaceChildren(); m.forEach(addMsg); }
 async function start(user) {
-  me = user; $('hello').textContent = 'أهلا ' + me.name; $('adm').classList.toggle('hide', me.role !== 'manager');
+  me = user; $('hello').textContent = 'أهلا ' + me.name; $('adm').classList.toggle('hide', me.role !== 'manager'); $('mapbtn').classList.toggle('hide', me.role !== 'manager');
   show('home'); await load();
   events?.close(); events = new EventSource('/api/events');
   events.onopen = safe(loadChat);
   events.addEventListener('chat', e => addMsg(JSON.parse(e.data)));
-  events.addEventListener('voice', e => { const v = JSON.parse(e.data); if (listening && v.user !== me.id) { queue.push(v); playNext(); } });
+  events.addEventListener('voice', e => { const v = JSON.parse(e.data); if (v.user === me.id) return; last = v; $('replay').classList.remove('hide'); if (listening) { queue.push(v); playNext(); } });
+  events.addEventListener('ptt', e => { const t = JSON.parse(e.data), other = t && t.user !== me.id; $('ptt').classList.toggle('busy', !!other); $('who').textContent = other ? '🔴 ' + t.name + ' بيتكلم...' : ''; if (other && listening) beep(660); });
+  events.addEventListener('online', e => $('online').textContent = 'متصلين دلوقتي: ' + JSON.parse(e.data).join('، '));
+  events.addEventListener('map', () => { if (!$('mapview').classList.contains('hide')) safe(loadMap)(); });
 }
 
 const position = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => no(new Error('افتح الموقع (GPS) واسمح للبرنامج يستخدمه')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
@@ -154,23 +176,99 @@ async function attend(type) {
 }
 $('bin').onclick = safe(() => attend('in')); $('bout').onclick = safe(() => attend('out'));
 
-$('listen').onclick = () => { listening = true; player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; player.play().catch(() => {}); $('listen').textContent = '🔊 الاستقبال شغال'; };
-$('ptt').onpointerdown = safe(async e => {
-  e.preventDefault(); $('ptt').setPointerCapture(e.pointerId); holding = true;
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
-  if (!holding) return mic.getTracks().forEach(t => t.stop());
-  const chunks = []; rec = new MediaRecorder(mic); const r = rec;
-  r.ondataavailable = x => chunks.push(x.data);
-  r.onstop = () => {
-    mic.getTracks().forEach(t => t.stop());
-    const f = new FileReader(); f.onload = safe(() => api('voice', { audio: f.result }));
-    f.readAsDataURL(new Blob(chunks, { type: r.mimeType }));
-  };
-  r.start(); $('ptt').classList.add('on'); $('ptt').textContent = 'بتتكلم...';
-  setTimeout(() => r.state === 'recording' && r.stop(), 30000);
+// ---------- اللاسلكي ----------
+let audioCtx, mic, last, wake;
+function beep(freq) {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = freq; g.gain.value = .15;
+  o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + .12);
+}
+const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && listening) keepAwake(); });
+$('listen').onclick = safe(async () => {
+  listening = true; audioCtx ||= new AudioContext();
+  player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; player.play().catch(() => {});
+  $('listen').textContent = '🔊 اللاسلكي شغال'; keepAwake();
 });
-$('ptt').onpointerup = $('ptt').onpointercancel = () => { holding = false; if (rec?.state === 'recording') rec.stop(); $('ptt').classList.remove('on'); $('ptt').textContent = 'اضغط واتكلم'; };
+$('replay').onclick = () => { if (last) { queue.push(last); playNext(); } };
+
+// المايك بيفضل جاهز 20 ثانية بعد الكلام علشان أول الجملة متتقطعش
+let micTimer;
+async function getMic() { clearTimeout(micTimer); if (!mic?.active) mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); return mic; }
+function releaseMic() { clearTimeout(micTimer); micTimer = setTimeout(() => { mic?.getTracks().forEach(t => t.stop()); mic = null; }, 20000); }
+function record(stream, seconds, done) {
+  const chunks = [], r = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+  r.ondataavailable = x => chunks.push(x.data);
+  r.onstop = () => { const f = new FileReader(); f.onload = () => done(f.result); f.readAsDataURL(new Blob(chunks, { type: r.mimeType })); };
+  r.start(); setTimeout(() => r.state === 'recording' && r.stop(), seconds * 1000); return r;
+}
+
+const idle = () => { $('ptt').classList.remove('on'); $('ptt').textContent = 'اضغط واتكلم'; };
+$('ptt').onpointerdown = safe(async e => {
+  e.preventDefault(); $('ptt').setPointerCapture(e.pointerId); holding = true; audioCtx ||= new AudioContext();
+  $('ptt').textContent = 'استنى...';
+  try {
+    await api('ptt', { on: true });
+    const stream = await getMic();
+    if (!holding) { releaseMic(); idle(); return api('ptt', { on: false }); }
+    beep(880); navigator.vibrate?.(40);
+    rec = record(stream, 30, safe(async audio => { idle(); releaseMic(); await api('voice', { audio }); }));
+    $('ptt').classList.add('on'); $('ptt').textContent = 'اتكلم...';
+  } catch (x) { idle(); api('ptt', { on: false }).catch(() => {}); throw x; }
+});
+$('ptt').onpointerup = $('ptt').onpointercancel = () => { holding = false; if (rec?.state === 'recording') rec.stop(); idle(); };
 $('ptt').oncontextmenu = e => e.preventDefault();
+
+// ---------- صور ورسائل صوتية في الشات ----------
+$('pick').onclick = () => $('image').click();
+$('image').onchange = safe(async () => {
+  const file = $('image').files[0]; if (!file) return;
+  const img = await createImageBitmap(file), k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); $('image').value = '';
+  await api('chat', { file: c.toDataURL('image/jpeg', .75) });
+});
+let voiceNote, starting = false;
+$('mic').onclick = safe(async () => {
+  if (voiceNote?.state === 'recording') return voiceNote.stop();
+  if (starting) return;
+  starting = true;
+  try {
+    voiceNote = record(await getMic(), 60, safe(async file => { $('mic').textContent = '🎤'; $('mic').className = 'alt'; $('recinfo').textContent = ''; releaseMic(); await api('chat', { file }); }));
+    $('mic').textContent = '⏹'; $('mic').className = 'red'; $('recinfo').textContent = '🔴 بيسجل... دوس ⏹ علشان تبعت';
+  } finally { starting = false; }
+});
+
+// ---------- الموقع المباشر والخريطة ----------
+let watch = null, sent = 0;
+function track(on) {
+  if (on && watch === null) watch = navigator.geolocation.watchPosition(p => {
+    if (Date.now() - sent < 30000) return;
+    sent = Date.now(); api('location', { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+  }, () => {}, { enableHighAccuracy: true });
+  if (!on && watch !== null) { navigator.geolocation.clearWatch(watch); watch = null; sent = 0; }
+}
+let map, markers, fitted = false;
+async function loadMap() {
+  const d = await api('map');
+  $('people').replaceChildren();
+  for (const u of d.people) el('p', !u.present ? `⚪ ${u.name}: مش مسجل حضور` : `${u.outside ? '🔴' : '🟢'} ${u.name}: ${u.outside ? 'بره الشركة' : 'موجود'} — آخر تحديث ${new Date(u.time).toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })}`, $('people'));
+  if (!window.L) throw new Error('الخريطة محملتش، اتأكد من النت وافتح البرنامج تاني');
+  if (!map) {
+    map = L.map('map').setView([30.05, 31.25], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    markers = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize(); markers.clearLayers();
+  const points = [];
+  if (d.office) { L.circle([d.office.lat, d.office.lng], { radius: d.office.radius, color: '#2563eb' }).addTo(markers); points.push([d.office.lat, d.office.lng]); }
+  for (const u of d.people.filter(u => u.present)) {
+    const label = document.createElement('span'); label.textContent = u.name;
+    L.circleMarker([u.lat, u.lng], { radius: 9, color: '#fff', weight: 3, fillOpacity: 1, fillColor: u.outside ? '#dc2626' : '#16a34a' }).bindTooltip(label, { permanent: true, direction: 'top' }).addTo(markers);
+    points.push([u.lat, u.lng]);
+  }
+  if (!fitted && points.length) { map.fitBounds(points, { maxZoom: 16, padding: [30, 30] }); fitted = true; }
+}
 
 $('go').onclick = safe(async () => { const u = await api('login', { username: $('u').value, password: $('pw').value }); $('pw').value = ''; await start(u); });
 $('logout').onclick = safe(async () => { await api('logout', {}); location.reload(); });

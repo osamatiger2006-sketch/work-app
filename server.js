@@ -4,6 +4,7 @@ const PORT = process.env.PORT || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const TZ = 'Africa/Cairo';
 fs.mkdirSync(path.join(DATA, 'photos'), { recursive: true });
+fs.mkdirSync(path.join(DATA, 'media'), { recursive: true });
 const DB = path.join(DATA, 'db.json');
 let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, 'utf8'))
   : { users: [], records: [], messages: [], sessions: {}, office: null, seq: 1 };
@@ -21,7 +22,15 @@ if (!db.users.length) {
 const day = t => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(t); // YYYY-MM-DD
 const pub = u => ({ id: u.id, name: u.name, username: u.username, role: u.role, active: u.active });
 const clients = new Map(); // res -> user id
-const broadcast = (event, data) => { for (const r of clients.keys()) r.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+const isBoss = id => db.users.some(u => u.id === id && u.role === 'manager');
+const broadcast = (event, data, only) => { for (const [r, id] of clients) if (!only || only(id)) r.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+const online = () => broadcast('online', [...new Set(clients.values())].map(id => db.users.find(u => u.id === id)?.name));
+const live = new Map(); // آخر موقع لكل موظف (في الذاكرة فقط)
+let talker = null; // مين ماسك اللاسلكي دلوقتي
+const busy = () => talker && talker.until > Date.now() ? talker : null;
+const free = () => { talker = null; broadcast('ptt', null); };
+const openRecord = id => db.records.find(r => r.user === id && !r.out && Date.now() - r.in.time < 20 * 3600000);
+const MEDIA = { 'image/jpeg': 'jpg', 'audio/webm': 'weba', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' };
 const fails = new Map();
 
 function distance(a, b) {
@@ -43,7 +52,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
     }
-    const files = { '/manifest.json': ['manifest.json', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json'] };
+    const files = { '/leaflet.js': ['leaflet.js', 'text/javascript'], '/leaflet.css': ['leaflet.css', 'text/css'], '/manifest.json': ['manifest.json', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json'] };
     if (req.method === 'GET' && Object.hasOwn(files, p) && fs.existsSync(path.join(__dirname, files[p][0]))) {
       res.writeHead(200, { 'Content-Type': files[p][1] });
       return res.end(fs.readFileSync(path.join(__dirname, files[p][0])));
@@ -98,6 +107,7 @@ const server = http.createServer(async (req, res) => {
       const entry = { time: now, lat, lng, accuracy: Math.round(Number(b.accuracy) || 0), photo, dist, outside: dist !== null && dist > db.office.radius };
       if (b.type === 'in') db.records.push({ id: db.seq++, user: me.id, day: day(now), in: entry, out: null });
       else open.out = entry;
+      live.delete(me.id); broadcast('map', {}, isBoss);
       save(); return send(res, 200, { outside: entry.outside });
     }
 
@@ -150,26 +160,75 @@ const server = http.createServer(async (req, res) => {
       db.office = o; save(); return send(res, 200, {});
     }
 
+    // الموقع المباشر: يتسجل بس طول ما الموظف مسجل حضور
+    if (p === '/api/location' && req.method === 'POST') {
+      const lat = Number(b.lat), lng = Number(b.lng);
+      if (!openRecord(me.id) || !Number.isFinite(lat) || !Number.isFinite(lng)) return send(res, 200, {});
+      live.set(me.id, { lat, lng, time: Date.now() });
+      broadcast('map', {}, isBoss); return send(res, 200, {});
+    }
+    if (p === '/api/map') {
+      if (!boss) return send(res, 403, { error: 'للمديرين فقط' });
+      const people = db.users.filter(u => u.active).map(u => {
+        const r = openRecord(u.id);
+        if (!r) return { name: u.name, present: false };
+        const l = live.get(u.id), pos = l && l.time > r.in.time ? l : r.in;
+        return { name: u.name, present: true, lat: pos.lat, lng: pos.lng, time: pos.time, outside: !!db.office && distance(db.office, pos) > db.office.radius };
+      });
+      return send(res, 200, { people, office: db.office });
+    }
+
     if (p === '/api/chat') {
       if (req.method === 'GET') return send(res, 200, db.messages.slice(-200));
-      const text = String(b.text || '').trim().slice(0, 1000);
-      if (!text) return send(res, 400, { error: 'رسالة فاضية' });
-      const msg = { user: me.id, name: me.name, text, time: Date.now() };
-      db.messages.push(msg); db.messages = db.messages.slice(-2000); save();
-      broadcast('chat', msg); return send(res, 200, {});
+      const msg = { user: me.id, name: me.name, time: Date.now() };
+      if (b.file) {
+        const m = /^data:(image\/jpeg|audio\/(?:webm|mp4|ogg))(?:;codecs=[\w.,+-]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(b.file);
+        if (!m) return send(res, 400, { error: 'ملف غير مدعوم' });
+        msg.type = m[1].startsWith('image') ? 'image' : 'audio';
+        msg.file = crypto.randomBytes(12).toString('hex') + '.' + MEDIA[m[1]];
+        fs.writeFileSync(path.join(DATA, 'media', msg.file), Buffer.from(m[2], 'base64'));
+      } else {
+        msg.text = String(b.text || '').trim().slice(0, 1000);
+        if (!msg.text) return send(res, 400, { error: 'رسالة فاضية' });
+      }
+      db.messages.push(msg);
+      for (const old of db.messages.splice(0, Math.max(0, db.messages.length - 2000))) if (old.file) fs.rmSync(path.join(DATA, 'media', old.file), { force: true });
+      save(); broadcast('chat', msg); return send(res, 200, {});
+    }
+
+    if (p.startsWith('/api/media/')) {
+      const f = path.basename(p), full = path.join(DATA, 'media', f);
+      if (!db.messages.some(m => m.file === f) || !fs.existsSync(full)) return send(res, 404, { error: 'غير موجود' });
+      const type = Object.keys(MEDIA).find(t => f.endsWith('.' + MEDIA[t])), size = fs.statSync(full).size;
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      const from = range ? +range[1] : 0, to = range && range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      if (from > to) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(range ? 206 : 200, { 'Content-Type': type, 'Content-Length': to - from + 1, 'Accept-Ranges': 'bytes', ...(range && { 'Content-Range': `bytes ${from}-${to}/${size}` }) });
+      return fs.createReadStream(full, { start: from, end: to }).pipe(res);
+    }
+
+    if (p === '/api/ptt' && req.method === 'POST') { // حجز القناة: واحد بس يتكلم
+      if (b.on) {
+        const t = busy();
+        if (t && t.id !== me.id) return send(res, 409, { error: t.name + ' بيتكلم دلوقتي' });
+        talker = { id: me.id, name: me.name, until: Date.now() + 35000 };
+        broadcast('ptt', { user: me.id, name: me.name });
+      } else if (talker?.id === me.id) free();
+      return send(res, 200, {});
     }
 
     if (p === '/api/voice' && req.method === 'POST') { // اللاسلكي: لا يتم حفظ الصوت
       if (!/^data:audio\/[\w.+-]+(;codecs=[\w.,+-]+)?;base64,[A-Za-z0-9+/=]+$/.test(b.audio || '')) return send(res, 400, { error: 'صوت غير صحيح' });
       broadcast('voice', { user: me.id, name: me.name, audio: b.audio });
+      if (talker?.id === me.id) free();
       return send(res, 200, {});
     }
 
     if (p === '/api/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
-      res.write(': ok\n\n'); clients.set(res, me.id);
+      res.write(': ok\n\n'); clients.set(res, me.id); online();
       const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-      req.on('close', () => { clearInterval(ping); clients.delete(res); });
+      req.on('close', () => { clearInterval(ping); clients.delete(res); online(); });
       return;
     }
     send(res, 404, { error: 'غير موجود' });
